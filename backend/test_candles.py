@@ -16,5 +16,5 @@ class CandleTests(unittest.TestCase):
         with self.assertRaises(ValueError): aggregate(self.rows+self.rows[:1],"M5",self.t+timedelta(minutes=5))
     def test_calendar(self):
         self.assertEqual(bounds(self.t,"W1")[0],self.t)
-        self.assertEqual(bounds(self.t,"MN1")[1],datetime(2027,1,1,tzinfo=timezone.utc))
+        self.assertEqual(bounds(self.t,"MN")[1],datetime(2027,1,1,tzinfo=timezone.utc))
 if __name__=="__main__": unittest.main()
