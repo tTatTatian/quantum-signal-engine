@@ -22,6 +22,7 @@ jobs:
       - run: |
           cd backend
           python -c "from main import signals, health; s=signals(); assert len(s)==27; assert len({(x['market'],x['timeframe']) for x in s})==27; assert all(x['status']=='UNAVAILABLE' for x in s); assert health()['mode']=='read-only'"
+      - run: cd backend && python -m unittest discover -v
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
