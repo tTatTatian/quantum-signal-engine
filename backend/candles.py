@@ -16,7 +16,7 @@ def bounds(t: datetime, frame: str):
     if frame == "W1":
         start = (t-timedelta(days=t.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
         return start,start+timedelta(days=7)
-    if frame == "MN1":
+    if frame == "MN":
         start=t.replace(day=1,hour=0,minute=0,second=0,microsecond=0)
         return start, start.replace(year=start.year+(start.month==12),month=start.month%12+1)
     raise ValueError("Unsupported timeframe")
