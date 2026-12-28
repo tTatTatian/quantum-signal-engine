@@ -17,7 +17,7 @@ def get_candles(market,frame):
     now=datetime.now(timezone.utc)
     if market=="EUR/USD":
         rows=forex.get(market,frame)
-    elif frame in ("MN1","W1"):
+    elif frame in ("MN","W1"):
         rows=aggregate(crypto.get(market,"D1"),frame,now)
     else:
         rows=crypto.get(market,frame)
