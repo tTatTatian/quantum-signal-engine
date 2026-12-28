@@ -11,3 +11,16 @@ def health():
 @app.get("/signals")
 def signals():
     return [{"market": m, "timeframe": t, "status": "UNAVAILABLE", "reason": "Market data and strategy validation pending"} for m in MARKETS for t in TIMEFRAMES]
+
+from fastapi import HTTPException
+from data_service import get_candles
+
+@app.get("/candles")
+def candles(market: str, timeframe: str):
+    if market not in MARKETS or timeframe not in TIMEFRAMES:
+        raise HTTPException(status_code=400, detail="Unsupported market or timeframe")
+    try:
+        rows,status=get_candles(market,timeframe)
+    except Exception:
+        raise HTTPException(status_code=503,detail="Market data unavailable")
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows}
