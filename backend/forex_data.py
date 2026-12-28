@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from datetime import datetime,timezone
 from candles import Candle,bounds
 
-FRAMES={"M1":"M1","M5":"M5","M15":"M15","M30":"M30","H1":"H1","H4":"H4","D1":"D","W1":"W","MN1":"M"}
+FRAMES={"M1":"M1","M5":"M5","M15":"M15","M30":"M30","H1":"H1","H4":"H4","D1":"D","W1":"W","MN":"M"}
 
 def fetch_forex(market,frame):
     if market!="EUR/USD" or frame not in FRAMES: raise ValueError("Unsupported route")
