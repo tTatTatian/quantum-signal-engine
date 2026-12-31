@@ -23,4 +23,15 @@ def candles(market: str, timeframe: str):
         rows,status=get_candles(market,timeframe)
     except Exception:
         raise HTTPException(status_code=503,detail="Market data unavailable")
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows}
+    from indicators import rsi
+    from oscillators import stochastic_engine, stoch_rsi_engine
+    from smart_pivots import smart_pivot_events
+    close=[c.close for c in rows]
+    k,d,_=stochastic_engine(rows)
+    sk,sd,_=stoch_rsi_engine(close)
+    active={}
+    for event in smart_pivot_events(rows):
+        z=event["zone"]
+        if event["event"]=="CREATED":active[z["side"]]=z
+        else:active.pop(z["side"],None)
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values())}}
