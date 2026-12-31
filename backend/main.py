@@ -45,4 +45,11 @@ def candles(market: str, timeframe: str):
     except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
         combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
     combined={**combined,"external_status":"NOT_CONNECTED","signal":"WAIT","confidence":None}
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction,"combined":combined}}
+    from combined_intelligence import combined_snapshot
+    try:
+        combined=combined_snapshot(rows,volume_kind="unknown",horizon=3 if timeframe=="MN" else 5 if timeframe=="W1" else 10)
+    except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
+        combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
+    combined["external_status"]="NOT_CONNECTED"
+    combined["signal"]="WAIT"
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
