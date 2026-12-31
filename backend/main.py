@@ -39,4 +39,10 @@ def candles(market: str, timeframe: str):
     from datetime import datetime,timezone
     plans=research_plans(market,timeframe,rows,datetime.now(timezone.utc))
     prediction=forecast(rows,horizon=3 if timeframe=="MN" else 5 if timeframe=="W1" else 10)
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction}}
+    from combined_intelligence import combined_snapshot
+    try:
+        combined=combined_snapshot(rows,volume_kind="unknown",horizon=3 if timeframe=="MN" else 5 if timeframe=="W1" else 10)
+    except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
+        combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
+    combined={**combined,"external_status":"NOT_CONNECTED","signal":"WAIT","confidence":None}
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction,"combined":combined}}
