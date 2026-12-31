@@ -34,4 +34,9 @@ def candles(market: str, timeframe: str):
         z=event["zone"]
         if event["event"]=="CREATED":active[z["side"]]=z
         else:active.pop(z["side"],None)
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values())}}
+    from strategy_engine import research_plans
+    from pivot_forecast import forecast
+    from datetime import datetime,timezone
+    plans=research_plans(market,timeframe,rows,datetime.now(timezone.utc))
+    prediction=forecast(rows,horizon=3 if timeframe=="MN" else 5 if timeframe=="W1" else 10)
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction}}
