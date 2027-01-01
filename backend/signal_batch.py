@@ -7,10 +7,11 @@ from unified_external import assess
 from smart_pivots import smart_pivot_events
 from indicators import atr
 from unified_signal_engine import evaluate
-def batch(records=(),models=(),fetch=get_candles,clock=lambda:datetime.now(timezone.utc)):
+def batch(records=(),models=(),fetch=get_candles,clock=lambda:datetime.now(timezone.utc),scopes=None):
     results=[]
     for market in MARKETS:
         for frame in FRAMES:
+            if scopes is not None and (market,frame) not in scopes:continue
             base={"market":market,"timeframe":frame,"signal":"WAIT","operational_authorized":False}
             try:
                 candles,_=fetch(market,frame)
