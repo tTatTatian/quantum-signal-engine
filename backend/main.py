@@ -53,3 +53,6 @@ def candles(market: str, timeframe: str):
     combined["external_status"]="NOT_CONNECTED"
     combined["signal"]="WAIT"
     return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
+
+from research_api import router as research_router
+app.include_router(research_router)
