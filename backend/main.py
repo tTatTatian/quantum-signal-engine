@@ -56,3 +56,6 @@ def candles(market: str, timeframe: str):
 
 from research_api import router as research_router
 app.include_router(research_router)
+
+from intelligence_api import router as intelligence_router
+app.include_router(intelligence_router)
