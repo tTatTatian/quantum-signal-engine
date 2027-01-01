@@ -6,7 +6,7 @@ from live_news import fetch_news
 from external_feeds import calendar_snapshot
 from macro_intelligence import normalize
 from strategy_engine import MARKETS,FRAMES
-def ingest(path,news=fetch_news,calendar=calendar_snapshot):
+def ingest(path,news=fetch_news,calendar=calendar_snapshot,microstructure=None):
     rows=[];status={}
     for source in ("CoinDesk","Federal Reserve"):
         feed=news(source);status[source]=feed["status"]
@@ -15,6 +15,8 @@ def ingest(path,news=fetch_news,calendar=calendar_snapshot):
     feed=calendar();status["Trading Economics"]=feed["status"]
     for e in normalize(feed)[:500]:
         rows.append({"event_id":e.event_id,"source":e.source,"category":"Economic calendar","markets":list(e.markets),"timeframes":list(FRAMES),"headline":e.category[:500],"observed_fact":"Provider-reported calendar entry","event_at":e.event_at.isoformat(),"observed_at":e.observed_at.isoformat(),"severity":{1:"Low",2:"Medium",3:"High"}.get(e.importance)})
+    if microstructure is not None:
+        micro=microstructure();rows.extend(micro['events']);status.update(micro['statuses'])
     if not rows:return {"status":"NO_NEW_RECORDS","sources":status,"written":0}
     raw=json.dumps(rows,ensure_ascii=False,allow_nan=False).encode()
     if len(raw)>2000000:raise ValueError("Snapshot exceeds limit")
