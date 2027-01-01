@@ -1,0 +1,36 @@
+name: FreqAI research environment
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Exact Freqtrade release to verify
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate release and install isolated dependencies
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          python -m venv .freqai-venv
+          .freqai-venv/bin/python -c 'import os,re,sys; sys.exit(0 if re.fullmatch(r"20[0-9]{2}\.[0-9]{1,2}(\.[0-9]+)?",os.environ["RELEASE"]) else 1)'
+          .freqai-venv/bin/python -m pip install "freqtrade[freqai]==${RELEASE}"
+      - name: Import-only runtime verification
+        run: |
+          .freqai-venv/bin/python -c 'from importlib.metadata import version; import freqtrade.freqai.freqai_interface; print(version("freqtrade"))'
+          .freqai-venv/bin/python -m pip check
+          .freqai-venv/bin/python -m pip freeze > freqai-resolved.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freqai-resolved-dependencies
+          path: freqai-resolved.txt
+          retention-days: 7
