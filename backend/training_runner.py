@@ -5,6 +5,9 @@ from store import CandleStore
 from strategy_engine import MARKETS,FRAMES
 from ml_replay import replay
 from ml_training import run
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'research'))
+from train_candidates import compare
 FEATURES=("rsi","stochastic","stoch_rsi","atr_ratio","ema20_distance","macd_hist_ratio","bollinger_width","return_1","return_5","return_20")
 def execute(path,root,as_of):
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
@@ -29,6 +32,9 @@ def execute(path,root,as_of):
                         scope=dataset["manifest"]["scope"]
                         try:results.append(dict(scope=scope,result=run(dataset,root,split)))
                         except Exception as e:results.append(dict(scope=scope,result=dict(status="UNAVAILABLE",error_type=type(e).__name__)))
+                        if market!="EUR/USD":
+                            try:results[-1]["comparison"]=compare(dataset,split)
+                            except Exception as e:results[-1]["comparison"]=dict(status="UNAVAILABLE",error_type=type(e).__name__)
                     reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],models=results))
                 except Exception as e:reports.append(dict(**base,status="UNAVAILABLE",error_type=type(e).__name__))
     finally:db.close()
