@@ -23,13 +23,21 @@ def contiguous_segment(rows,market,as_of):
             if not closed:segment=[]
         segment.append(c)
     return segment
-def execute(path,root,as_of):
+def execute(path,root,as_of,scope_budget=3,model_budget=12):
+    if not 1<=scope_budget<=27 or not 1<=model_budget<=90:raise ValueError('Invalid training budget')
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     db=CandleStore(path);reports=[]
     try:
+        db.db.execute('CREATE TABLE IF NOT EXISTS training_progress (scope TEXT PRIMARY KEY, attempts INTEGER NOT NULL)')
+        db.db.commit()
+        progress=dict(db.db.execute('SELECT scope,attempts FROM training_progress'))
+        scopes=sorted(((m,f) for m in MARKETS for f in FRAMES),key=lambda x:(progress.get('|'.join(x),0),x))[:scope_budget]
         for market in MARKETS:
             provider="OANDA_PRACTICE_MID" if market=="EUR/USD" else "KRAKEN_SPOT"
             for frame in FRAMES:
+                if (market,frame) not in scopes:continue
+                with db.db:
+                    db.db.execute('INSERT INTO training_progress VALUES (?,1) ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1', (market+'|'+frame,))
                 providers=[provider] if market!="EUR/USD" else [provider,"DUKASCOPY_BID_EXPERIMENTAL"]
                 segments=[(p,contiguous_segment(db.get(p,market,frame,2000),market,as_of)) for p in providers]
                 selected,segment=max(segments,key=lambda x:len(x[1]))
@@ -41,13 +49,18 @@ def execute(path,root,as_of):
                     data=replay(market,frame,segment,(),segment[-1].end,FEATURES,stride=stride,max_origins=400)
                     split=segment[int(len(segment)*.7)].start
                     results=[]
-                    for dataset in data["datasets"]:
+                    def key(d):
+                        return json.dumps(d["manifest"]["scope"],sort_keys=True)
+                    candidates=sorted(data["datasets"],key=lambda d:(progress.get(key(d),0),key(d)))[:model_budget]
+                    for dataset in candidates:
+                        with db.db:
+                            db.db.execute('INSERT INTO training_progress VALUES (?,1) ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1',(key(dataset),))
                         scope=dataset["manifest"]["scope"]
                         try:results.append(dict(scope=scope,result=run(dataset,root,split)))
                         except Exception as e:results.append(dict(scope=scope,result=dict(status="UNAVAILABLE",error_type=type(e).__name__)))
                         try:results[-1]["comparison"]=compare(dataset,split)
                         except Exception as e:results[-1]["comparison"]=dict(status="UNAVAILABLE",error_type=type(e).__name__)
-                    reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],replay_origins=data["snapshots"],replay_stride=stride,models=results))
+                    reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],replay_origins=data["snapshots"],replay_stride=stride,eligible_datasets=len(data["datasets"]),deferred_datasets=len(data["datasets"])-len(candidates),models=results))
                 except Exception as e:reports.append(dict(**base,status="UNAVAILABLE",error_type=type(e).__name__))
     finally:db.close()
     return dict(reports=reports,signal="WAIT",promotion_allowed=False,external_features_connected=False,confirmation_integrated=False)
