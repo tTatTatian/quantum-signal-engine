@@ -19,6 +19,8 @@ jobs:
         env:
           OANDA_DATA_TOKEN: ${{ secrets.OANDA_DATA_TOKEN }}
         run: python backend/history_runner.py --output history-output
+      - name: Audit stored candle quality
+        run: python backend/history_quality.py history-output/history.db history-output/quality.json
       - name: Upload dataset and coverage
         if: always()
         uses: actions/upload-artifact@v4
