@@ -69,3 +69,6 @@ app.include_router(research_router)
 
 from intelligence_api import router as intelligence_router
 app.include_router(intelligence_router)
+
+from validation_api import router as validation_router
+app.include_router(validation_router)
