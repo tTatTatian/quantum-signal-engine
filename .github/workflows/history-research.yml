@@ -13,7 +13,7 @@ concurrency:
 jobs:
   acquire:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +27,8 @@ jobs:
         run: python backend/history_quality.py history-output/history.db history-output/quality.json
       - name: Execute baseline and confirmation-aware historical backtests
         run: python backend/backtest_runner.py history-output/history.db history-output/backtest.json
+      - name: Train scoped research baseline models
+        run: python backend/training_runner.py history-output/history.db history-output
       - name: Upload dataset and coverage
         if: always()
         uses: actions/upload-artifact@v4
