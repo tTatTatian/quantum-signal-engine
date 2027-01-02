@@ -30,8 +30,11 @@ def candles(market: str, timeframe: str):
     k,d,_=stochastic_engine(rows)
     sk,sd,_=stoch_rsi_engine(close)
     active={}
+    markers=[]
     for event in smart_pivot_events(rows):
         z=event["zone"]
+        i=event["index"]
+        if 0<=i<len(rows):markers.append({"timestamp":rows[i].end.isoformat(),"price":rows[i].close,"side":z["side"],"event":event["event"]})
         if event["event"]=="CREATED":active[z["side"]]=z
         else:active.pop(z["side"],None)
     from strategy_engine import research_plans
@@ -52,7 +55,7 @@ def candles(market: str, timeframe: str):
         combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
     combined["external_status"]="NOT_CONNECTED"
     combined["signal"]="WAIT"
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"pivot_markers":markers,"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
 
 from research_api import router as research_router
 app.include_router(research_router)
