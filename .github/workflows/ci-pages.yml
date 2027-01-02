@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt
+      - run: pip install -r backend/requirements.txt httpx==0.28.1
       - run: |
           cd backend
           python -c "from main import signals, health; s=signals(); assert len(s)==27; assert len({(x['market'],x['timeframe']) for x in s})==27; assert all(x['status']=='UNAVAILABLE' for x in s); assert health()['mode']=='read-only'"
