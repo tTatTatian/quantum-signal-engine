@@ -1,6 +1,8 @@
 name: Historical research acquisition
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
   push:
     branches: [main]
     paths:
