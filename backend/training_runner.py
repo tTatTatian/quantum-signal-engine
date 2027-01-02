@@ -1,4 +1,4 @@
-import argparse,json
+import argparse,json,hashlib
 from datetime import datetime,timezone,timedelta
 from forex_session import regular_fx_open
 from pathlib import Path
@@ -29,6 +29,7 @@ def execute(path,root,as_of,scope_budget=3,model_budget=12):
     db=CandleStore(path);reports=[]
     try:
         db.db.execute('CREATE TABLE IF NOT EXISTS training_progress (scope TEXT PRIMARY KEY, attempts INTEGER NOT NULL)')
+        db.db.execute("CREATE TABLE IF NOT EXISTS research_versions (identity TEXT PRIMARY KEY, scope TEXT NOT NULL, provider TEXT NOT NULL, dataset_id TEXT NOT NULL, report TEXT NOT NULL, artifact BLOB, created_at TEXT NOT NULL)")
         db.db.commit()
         progress=dict(db.db.execute('SELECT scope,attempts FROM training_progress'))
         scopes=sorted(((m,f) for m in MARKETS for f in FRAMES),key=lambda x:(progress.get('|'.join(x),0),x))[:scope_budget]
@@ -56,10 +57,25 @@ def execute(path,root,as_of,scope_budget=3,model_budget=12):
                         with db.db:
                             db.db.execute('INSERT INTO training_progress VALUES (?,1) ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1',(key(dataset),))
                         scope=dataset["manifest"]["scope"]
+                        identity=hashlib.sha256(json.dumps(["v1",selected,dataset["dataset_id"],split.isoformat()],separators=(",",":")).encode()).hexdigest()
+                        previous=db.db.execute("SELECT report,artifact FROM research_versions WHERE identity=?",(identity,)).fetchone()
+                        if previous:
+                            report=json.loads(previous[0])
+                            if previous[1]:
+                                model_id=report["result"]["model_id"]
+                                if hashlib.sha256(previous[1]).hexdigest()!=model_id:raise ValueError("Stored model integrity failure")
+                                (root/(model_id+".json")).write_bytes(previous[1])
+                            results.append(dict(report,reused=True))
+                            continue
                         try:results.append(dict(scope=scope,result=run(dataset,root,split)))
                         except Exception as e:results.append(dict(scope=scope,result=dict(status="UNAVAILABLE",error_type=type(e).__name__)))
                         try:results[-1]["comparison"]=compare(dataset,split)
                         except Exception as e:results[-1]["comparison"]=dict(status="UNAVAILABLE",error_type=type(e).__name__)
+                        report=results[-1]
+                        if report["result"].get("status")=="RESEARCH_ONLY" and report["comparison"].get("status")=="RESEARCH_ONLY":
+                            artifact=(root/(report["result"]["model_id"]+".json")).read_bytes()
+                            with db.db:
+                                db.db.execute("INSERT OR IGNORE INTO research_versions VALUES (?,?,?,?,?,?,?)",(identity,key(dataset),selected,dataset["dataset_id"],json.dumps(report,allow_nan=False),artifact,as_of.isoformat()))
                     reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],replay_origins=data["snapshots"],replay_stride=stride,eligible_datasets=len(data["datasets"]),deferred_datasets=len(data["datasets"])-len(candidates),models=results))
                 except Exception as e:reports.append(dict(**base,status="UNAVAILABLE",error_type=type(e).__name__))
     finally:db.close()
