@@ -17,7 +17,7 @@ def execute(path,root,as_of):
             provider="OANDA_PRACTICE_MID" if market=="EUR/USD" else "KRAKEN_SPOT"
             for frame in FRAMES:
                 segment=[]
-                for c in db.get(provider,market,frame,500):
+                for c in db.get(provider,market,frame,2000):
                     if c.end>as_of:continue
                     if segment and segment[-1].end!=c.start:segment=[]
                     segment.append(c)
@@ -25,7 +25,8 @@ def execute(path,root,as_of):
                 if len(segment)<300:
                     reports.append(dict(**base,status="INSUFFICIENT_HISTORY"));continue
                 try:
-                    data=replay(market,frame,segment,(),segment[-1].end,FEATURES,stride=3,max_origins=150)
+                    stride=max(1,(len(segment)-60+399)//400)
+                    data=replay(market,frame,segment,(),segment[-1].end,FEATURES,stride=stride,max_origins=400)
                     split=segment[int(len(segment)*.7)].start
                     results=[]
                     for dataset in data["datasets"]:
@@ -35,7 +36,7 @@ def execute(path,root,as_of):
                         if market!="EUR/USD":
                             try:results[-1]["comparison"]=compare(dataset,split)
                             except Exception as e:results[-1]["comparison"]=dict(status="UNAVAILABLE",error_type=type(e).__name__)
-                    reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],models=results))
+                    reports.append(dict(**base,status="RESEARCH_ONLY",labels=data["labels"],replay_origins=data["snapshots"],replay_stride=stride,models=results))
                 except Exception as e:reports.append(dict(**base,status="UNAVAILABLE",error_type=type(e).__name__))
     finally:db.close()
     return dict(reports=reports,signal="WAIT",promotion_allowed=False,external_features_connected=False,confirmation_integrated=False)
