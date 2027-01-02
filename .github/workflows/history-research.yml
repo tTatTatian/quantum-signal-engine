@@ -1,6 +1,10 @@
 name: Historical research acquisition
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/history-research.yml'
 permissions:
   contents: read
 concurrency:
