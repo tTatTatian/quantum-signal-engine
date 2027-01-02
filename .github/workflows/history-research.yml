@@ -25,7 +25,7 @@ jobs:
         run: python backend/history_runner.py --output history-output
       - name: Audit stored candle quality
         run: python backend/history_quality.py history-output/history.db history-output/quality.json
-      - name: Execute bounded historical backtest
+      - name: Execute baseline and confirmation-aware historical backtests
         run: python backend/backtest_runner.py history-output/history.db history-output/backtest.json
       - name: Upload dataset and coverage
         if: always()
