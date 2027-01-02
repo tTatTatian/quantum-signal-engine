@@ -1,0 +1,29 @@
+name: Historical research acquisition
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qse-history-acquisition
+  cancel-in-progress: false
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Acquire recent historical candles
+        env:
+          OANDA_DATA_TOKEN: ${{ secrets.OANDA_DATA_TOKEN }}
+        run: python backend/history_runner.py --output history-output
+      - name: Upload dataset and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qse-historical-snapshot
+          path: history-output/
+          retention-days: 7
+          if-no-files-found: warn
