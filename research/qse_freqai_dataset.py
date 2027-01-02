@@ -7,7 +7,8 @@ def export(dataset,split):
     digest=hashlib.sha256(json.dumps(m,sort_keys=True,default=lambda x:x.isoformat(),allow_nan=False).encode()).hexdigest()
     if digest!=dataset["dataset_id"]:raise ValueError("Dataset integrity failure")
     scope=m["scope"]
-    if scope["market"] not in ("ETH/USD","ETH/BTC") or scope["adapter"]!="FREQAI_RESEARCH" or scope["execution_enabled"] is not False:raise ValueError("Invalid research scope")
+    adapters={"ETH/USD":"FREQAI_RESEARCH","ETH/BTC":"FREQAI_RESEARCH","EUR/USD":"FOREX_RESEARCH"}
+    if scope["market"] not in adapters or scope["adapter"]!=adapters[scope["market"]] or scope["execution_enabled"] is not False:raise ValueError("Invalid research scope")
     names=m["features"]
     if not names or len(set(names))!=len(names):raise ValueError("Invalid features")
     cut=pd.Timestamp(split);end=pd.Timestamp(m["cutoff"])
