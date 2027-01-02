@@ -27,7 +27,9 @@ jobs:
         run: python backend/history_quality.py history-output/history.db history-output/quality.json
       - name: Execute baseline and confirmation-aware historical backtests
         run: python backend/backtest_runner.py history-output/history.db history-output/backtest.json
-      - name: Train scoped research baseline models
+      - name: Install research ML dependencies
+        run: pip install pandas==3.1.2 scikit-learn==1.10.0 lightgbm==4.7.0 xgboost==3.5.0
+      - name: Train and compare scoped research models
         run: python backend/training_runner.py history-output/history.db history-output
       - name: Upload dataset and coverage
         if: always()
