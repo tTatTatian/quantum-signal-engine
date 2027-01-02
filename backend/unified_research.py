@@ -27,5 +27,6 @@ def run(market,frame,candles,as_of,stride=5,max_origins=100):
     reports=[]
     for side,kind in sorted({(r["side"],r["entry_strategy"]) for r in records}):
         report=optimize(market,frame,side,kind,records,as_of)
+        report['stability']=assess(report['folds'])
         reports.append(report)
-    return {"market":market,"timeframe":frame,"confirmed_outcomes":len(confirmed["outcomes"]),"paired_records":len(records),"skipped_incomplete":skipped,"reports":reports,"calibration_completed":False,"stability_completed":False,"promotion_allowed":False,"signal":"WAIT"}
+    return {"market":market,"timeframe":frame,"confirmed_outcomes":len(confirmed["outcomes"]),"paired_records":len(records),"skipped_incomplete":skipped,"reports":reports,"calibration_completed":False,"stability_completed":bool(reports) and all(r["stability"]["status"]=="RESEARCH_ONLY" for r in reports),"promotion_allowed":False,"signal":"WAIT"}
