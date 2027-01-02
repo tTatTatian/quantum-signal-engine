@@ -1,5 +1,6 @@
 import argparse,json
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
+from forex_session import regular_fx_open
 from pathlib import Path
 from store import CandleStore
 from strategy_engine import MARKETS,FRAMES
@@ -9,6 +10,19 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'research'))
 from train_candidates import compare
 FEATURES=("rsi","stochastic","stoch_rsi","atr_ratio","ema20_distance","macd_hist_ratio","bollinger_width","return_1","return_5","return_20")
+def contiguous_segment(rows,market,as_of):
+    segment=[]
+    for c in rows:
+        if c.end>as_of:continue
+        if segment and segment[-1].end!=c.start:
+            t=segment[-1].end
+            closed=market=="EUR/USD" and timedelta(0)<c.start-t<=timedelta(days=3)
+            while closed and t<c.start:
+                if regular_fx_open(t):closed=False;break
+                t+=timedelta(minutes=1)
+            if not closed:segment=[]
+        segment.append(c)
+    return segment
 def execute(path,root,as_of):
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     db=CandleStore(path);reports=[]
@@ -16,12 +30,10 @@ def execute(path,root,as_of):
         for market in MARKETS:
             provider="OANDA_PRACTICE_MID" if market=="EUR/USD" else "KRAKEN_SPOT"
             for frame in FRAMES:
-                segment=[]
-                for c in db.get(provider,market,frame,2000):
-                    if c.end>as_of:continue
-                    if segment and segment[-1].end!=c.start:segment=[]
-                    segment.append(c)
-                base=dict(market=market,timeframe=frame,candles=len(segment))
+                providers=[provider] if market!="EUR/USD" else [provider,"DUKASCOPY_BID_EXPERIMENTAL"]
+                segments=[(p,contiguous_segment(db.get(p,market,frame,2000),market,as_of)) for p in providers]
+                selected,segment=max(segments,key=lambda x:len(x[1]))
+                base=dict(market=market,timeframe=frame,candles=len(segment),provider=selected,session_calendar_verified=False if market=="EUR/USD" else None,experimental_source=selected=="DUKASCOPY_BID_EXPERIMENTAL")
                 if len(segment)<300:
                     reports.append(dict(**base,status="INSUFFICIENT_HISTORY"));continue
                 try:
