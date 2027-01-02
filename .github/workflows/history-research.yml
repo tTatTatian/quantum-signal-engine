@@ -37,11 +37,6 @@ jobs:
       - name: Checkpoint and verify historical database
         run: |
           python -c "import sqlite3; c=sqlite3.connect('history-output/history.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; c.close()"
-      - name: Preserve historical database
-        uses: actions/cache/save@v4
-        with:
-          path: history-output/history.db
-          key: qse-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Audit stored candle quality
         run: python backend/history_quality.py history-output/history.db history-output/quality.json
       - name: Execute baseline and confirmation-aware historical backtests
@@ -50,6 +45,12 @@ jobs:
         run: pip install pandas==3.1.2 scikit-learn==1.10.0 lightgbm==4.7.0 xgboost==3.5.0
       - name: Train and compare scoped models and ensemble
         run: python backend/training_runner.py history-output/history.db history-output
+      - name: Preserve historical database and training checkpoints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: history-output/history.db
+          key: qse-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Summarize actual research results
         if: always()
         run: |
