@@ -50,6 +50,27 @@ jobs:
         run: pip install pandas==3.1.2 scikit-learn==1.10.0 lightgbm==4.7.0 xgboost==3.5.0
       - name: Train and compare scoped models and ensemble
         run: python backend/training_runner.py history-output/history.db history-output
+      - name: Summarize actual research results
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collections import Counter
+          def visit(x, counts):
+              if isinstance(x,dict):
+                  if isinstance(x.get("status"),str): counts[x["status"]]+=1
+                  for v in x.values(): visit(v,counts)
+              elif isinstance(x,list):
+                  for v in x: visit(v,counts)
+          for name in ("coverage","dukascopy","quality","backtest","training"):
+              p=Path("history-output")/(name+".json")
+              if not p.exists():
+                  print(name,"MISSING");continue
+              data=json.loads(p.read_text());counts=Counter();visit(data,counts)
+              print(name,json.dumps(dict(counts)))
+              if name=="dukascopy":print("Forex stored window",data.get("stored_window"))
+          PY
       - name: Upload dataset and coverage
         if: always()
         uses: actions/upload-artifact@v4
