@@ -48,13 +48,6 @@ def candles(market: str, timeframe: str, history: bool=False):
     except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
         combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
     combined={**combined,"external_status":"NOT_CONNECTED","signal":"WAIT","confidence":None}
-    from combined_intelligence import combined_snapshot
-    try:
-        combined=combined_snapshot(rows,volume_kind="unknown",horizon=3 if timeframe=="MN" else 5 if timeframe=="W1" else 10)
-    except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
-        combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
-    combined["external_status"]="NOT_CONNECTED"
-    combined["signal"]="WAIT"
     historical={"status":"NOT_REQUESTED","markers":[]}
     if history:
         try:
@@ -62,7 +55,7 @@ def candles(market: str, timeframe: str, history: bool=False):
             historical=replay_markers(market,timeframe,rows,datetime.now(timezone.utc))
         except Exception:
             historical={"status":"UNAVAILABLE","markers":[]}
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"pivot_markers":markers,"historical":historical,"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"pivot_markers":markers,"historical":historical,"plans":plans["plans"],"forecast":prediction,"combined":combined}}
 
 from research_api import router as research_router
 app.include_router(research_router)
