@@ -1,0 +1,33 @@
+name: Deep historical archive
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qse-deep-archive
+  cancel-in-progress: false
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download integrity-pinned archive
+        env:
+          QSE_ARCHIVE_URL: ${{ secrets.QSE_ARCHIVE_URL }}
+          QSE_ARCHIVE_SHA256: ${{ vars.QSE_ARCHIVE_SHA256 }}
+        run: python backend/archive_download.py archive.zip
+      - name: Import archive into isolated database
+        run: |
+          mkdir -p archive-output
+          python backend/archive_ingest.py archive.zip archive-output/history.db archive-output/coverage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qse-deep-archive
+          path: archive-output/
+          retention-days: 7
+          if-no-files-found: warn
