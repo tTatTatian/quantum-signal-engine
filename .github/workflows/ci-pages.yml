@@ -27,6 +27,9 @@ jobs:
         with:
           path: dist
   deploy:
+    concurrency:
+      group: qse-pages-deployment
+      cancel-in-progress: false
     needs: verify
     runs-on: ubuntu-latest
     permissions:
