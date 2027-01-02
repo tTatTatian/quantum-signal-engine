@@ -16,7 +16,7 @@ from fastapi import HTTPException
 from data_service import get_candles
 
 @app.get("/candles")
-def candles(market: str, timeframe: str):
+def candles(market: str, timeframe: str, history: bool=False):
     if market not in MARKETS or timeframe not in TIMEFRAMES:
         raise HTTPException(status_code=400, detail="Unsupported market or timeframe")
     try:
@@ -55,7 +55,14 @@ def candles(market: str, timeframe: str):
         combined={"status":"UNAVAILABLE","signal":"WAIT","reason":"Analytical computation failed"}
     combined["external_status"]="NOT_CONNECTED"
     combined["signal"]="WAIT"
-    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"pivot_markers":markers,"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
+    historical={"status":"NOT_REQUESTED","markers":[]}
+    if history:
+        try:
+            from history_markers import markers as replay_markers
+            historical=replay_markers(market,timeframe,rows,datetime.now(timezone.utc))
+        except Exception:
+            historical={"status":"UNAVAILABLE","markers":[]}
+    return {"market":market,"timeframe":timeframe,"status":status,"candles":rows,"analytics":{"status":"RESEARCH_ONLY","rsi":rsi(close),"stochastic_k":k,"stochastic_d":d,"stoch_rsi_k":sk,"stoch_rsi_d":sd,"pivots":list(active.values()),"pivot_markers":markers,"historical":historical,"plans":plans["plans"],"forecast":prediction,"combined":combined,"combined":combined}}
 
 from research_api import router as research_router
 app.include_router(research_router)
