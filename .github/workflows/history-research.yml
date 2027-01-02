@@ -19,10 +19,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Restore previous historical database
+        uses: actions/cache/restore@v4
+        with:
+          path: history-output/history.db
+          key: qse-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            qse-history-v1-
       - name: Acquire recent historical candles
         env:
           OANDA_DATA_TOKEN: ${{ secrets.OANDA_DATA_TOKEN }}
         run: python backend/history_runner.py --output history-output
+      - name: Checkpoint and verify historical database
+        run: |
+          python -c "import sqlite3; c=sqlite3.connect('history-output/history.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; c.close()"
+      - name: Preserve historical database
+        uses: actions/cache/save@v4
+        with:
+          path: history-output/history.db
+          key: qse-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Audit stored candle quality
         run: python backend/history_quality.py history-output/history.db history-output/quality.json
       - name: Execute baseline and confirmation-aware historical backtests
