@@ -57,7 +57,7 @@ def execute(path,root,as_of,scope_budget=3,model_budget=12):
                         with db.db:
                             db.db.execute('INSERT INTO training_progress VALUES (?,1) ON CONFLICT(scope) DO UPDATE SET attempts=attempts+1',(key(dataset),))
                         scope=dataset["manifest"]["scope"]
-                        identity=hashlib.sha256(json.dumps(["v1",selected,dataset["dataset_id"],split.isoformat()],separators=(",",":")).encode()).hexdigest()
+                        identity=hashlib.sha256(json.dumps(["v2",selected,dataset["dataset_id"],split.isoformat()],separators=(",",":")).encode()).hexdigest()
                         previous=db.db.execute("SELECT report,artifact FROM research_versions WHERE identity=?",(identity,)).fetchone()
                         if previous:
                             report=json.loads(previous[0])
