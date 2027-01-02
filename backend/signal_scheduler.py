@@ -6,10 +6,10 @@ from candles import bounds
 from strategy_engine import MARKETS,FRAMES
 from signal_batch import batch
 class Scheduler:
-    def __init__(self,path,runner=batch):
+    def __init__(self,path,runner=batch,registry_path=None):
         self.db=sqlite3.connect(path)
         self.db.execute("CREATE TABLE IF NOT EXISTS research_latest (market TEXT, frame TEXT, due TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(market,frame))")
-        self.db.commit();self.runner=runner
+        self.db.commit();self.runner=runner;self.registry_path=registry_path
     def tick(self,now=None):
         now=now or datetime.now(timezone.utc)
         if now.utcoffset() is None:raise ValueError("Timezone required")
@@ -18,7 +18,7 @@ class Scheduler:
         for m,f,t in self.db.execute("SELECT market,frame,due FROM research_latest"):
             if datetime.fromisoformat(t)>now:due.discard((m,f))
         if not due:return 0
-        rows=self.runner(scopes=due)
+        rows=self.runner(scopes=due,registry_path=self.registry_path) if self.registry_path is not None else self.runner(scopes=due)
         seen=set()
         with self.db:
             for row in rows:
