@@ -30,6 +30,8 @@ jobs:
         env:
           OANDA_DATA_TOKEN: ${{ secrets.OANDA_DATA_TOKEN }}
         run: python backend/history_runner.py --output history-output
+      - name: Acquire experimental Dukascopy Forex candles
+        run: python backend/dukascopy_sync.py history-output/history.db history-output/dukascopy.json
       - name: Checkpoint and verify historical database
         run: |
           python -c "import sqlite3; c=sqlite3.connect('history-output/history.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; c.close()"
