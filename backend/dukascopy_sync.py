@@ -10,17 +10,28 @@ def sync(path,as_of,days=14,fetch=fetch_day):
     end=as_of.astimezone(timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0)
     provider="DUKASCOPY_BID_EXPERIMENTAL";db=CandleStore(path);reports=[]
     try:
+        db.db.execute("CREATE TABLE IF NOT EXISTS forex_backfill (day TEXT PRIMARY KEY, status TEXT, attempts INTEGER)")
+        db.db.commit()
+        completed={r[0] for r in db.db.execute("SELECT day FROM forex_backfill WHERE status='ACQUIRED'")}
+        candidates=[end-timedelta(days=i) for i in range(1,366)]
+        attempts=dict(db.db.execute("SELECT day,attempts FROM forex_backfill"))
+        pending=[d for d in candidates if d.isoformat() not in completed]
+        pending.sort(key=lambda d:(attempts.get(d.isoformat(),0),-d.timestamp()))
         acquired=[]
-        for i in range(days,0,-1):
-            day=end-timedelta(days=i)
+        for day in pending[:days]:
             try:
                 rows=fetch(day);db.put(provider,"EUR/USD","M1",rows);acquired.extend(rows)
                 for frame in FRAMES:
                     if frame not in ("M1","W1","MN"):db.put(provider,"EUR/USD",frame,aggregate_fx(rows,frame,as_of))
                 reports.append(dict(day=day.isoformat(),rows=len(rows),status="ACQUIRED" if rows else "EMPTY"))
             except Exception as e:reports.append(dict(day=day.isoformat(),status="UNAVAILABLE",error_type=type(e).__name__))
+            with db.db:
+                db.db.execute("INSERT INTO forex_backfill VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET status=excluded.status,attempts=attempts+1",(day.isoformat(),reports[-1]["status"]))
             time.sleep(.5)
-        daily=acquired
+        daily=[]
+        for a,b,o,h,l,c,v in db.db.execute("SELECT start,end,o,h,l,c,v FROM candles WHERE provider=? AND market='EUR/USD' AND frame='M1' ORDER BY start",(provider,)):
+            from candles import Candle
+            daily.append(Candle(datetime.fromisoformat(a),datetime.fromisoformat(b),o,h,l,c,v))
         for frame in ("W1","MN"):db.put(provider,"EUR/USD",frame,aggregate_fx(daily,frame,as_of))
         coverage={frame:db.get(provider,"EUR/USD",frame,10000) for frame in FRAMES}
         return dict(provider=provider,days=reports,stored_window={k:len(v) for k,v in coverage.items()},session_calendar_verified=False,training_authorized=False,signal="WAIT")
