@@ -3,6 +3,7 @@ from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from dukascopy_data import fetch_day
 from forex_aggregate import aggregate_fx
+from forex_session import regular_fx_open
 from store import CandleStore
 from strategy_engine import FRAMES
 def sync(path,as_of,days=14,fetch=fetch_day):
@@ -12,18 +13,21 @@ def sync(path,as_of,days=14,fetch=fetch_day):
     try:
         db.db.execute("CREATE TABLE IF NOT EXISTS forex_backfill (day TEXT PRIMARY KEY, status TEXT, attempts INTEGER)")
         db.db.commit()
-        completed={r[0] for r in db.db.execute("SELECT day FROM forex_backfill WHERE status='ACQUIRED'")}
+        completed={r[0] for r in db.db.execute("SELECT day FROM forex_backfill WHERE status IN ('COMPLETE_V2','REGULAR_CLOSED_V2')")}
         candidates=[end-timedelta(days=i) for i in range(1,366)]
         attempts=dict(db.db.execute("SELECT day,attempts FROM forex_backfill"))
         pending=[d for d in candidates if d.isoformat() not in completed]
         pending.sort(key=lambda d:(attempts.get(d.isoformat(),0),-d.timestamp()))
-        acquired=[]
         for day in pending[:days]:
             try:
-                rows=fetch(day);db.put(provider,"EUR/USD","M1",rows);acquired.extend(rows)
+                rows=fetch(day);db.put(provider,"EUR/USD","M1",rows)
                 for frame in FRAMES:
                     if frame not in ("M1","W1","MN"):db.put(provider,"EUR/USD",frame,aggregate_fx(rows,frame,as_of))
-                reports.append(dict(day=day.isoformat(),rows=len(rows),status="ACQUIRED" if rows else "EMPTY"))
+                expected={day+timedelta(minutes=i) for i in range(1440) if regular_fx_open(day+timedelta(minutes=i))}
+                stored={datetime.fromisoformat(r[0]) for r in db.db.execute("SELECT start FROM candles WHERE provider=? AND market='EUR/USD' AND frame='M1' AND start>=? AND start<?",(provider,day.isoformat(),(day+timedelta(days=1)).isoformat()))}
+                missing=len(expected-stored)
+                status="PARTIAL" if missing else "COMPLETE_V2" if expected else "REGULAR_CLOSED_V2"
+                reports.append(dict(day=day.isoformat(),rows=len(rows),status=status,missing_open_minutes=missing))
             except Exception as e:reports.append(dict(day=day.isoformat(),status="UNAVAILABLE",error_type=type(e).__name__))
             with db.db:
                 db.db.execute("INSERT INTO forex_backfill VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET status=excluded.status,attempts=attempts+1",(day.isoformat(),reports[-1]["status"]))
